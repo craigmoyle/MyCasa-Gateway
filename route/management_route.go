@@ -11,6 +11,7 @@ import (
 	"github.com/IceWhaleTech/CasaOS-Common/utils/jwt"
 	"github.com/IceWhaleTech/CasaOS-Gateway/service"
 	"github.com/labstack/echo/v4"
+	echojwt "github.com/labstack/echo-jwt/v4"
 	echo_middleware "github.com/labstack/echo/v4/middleware"
 )
 
@@ -26,6 +27,11 @@ func NewManagementRoute(management *service.Management) *ManagementRoute {
 
 func (m *ManagementRoute) GetRoute() http.Handler {
 	e := echo.New()
+
+	// Echo >= 4.16 ignores X-Forwarded-For in RealIP() unless an extractor is set. The Gateway
+	// proxies to this server from loopback with a sanitized X-Forwarded-For, so without this every
+	// proxied request would look like loopback and skip JWT. Only loopback peers are trusted.
+	e.IPExtractor = echo.ExtractIPFromXFFHeader(echo.TrustLinkLocal(false), echo.TrustPrivateNet(false))
 
 	e.Use((echo_middleware.CORSWithConfig(echo_middleware.CORSConfig{
 		AllowOrigins:     []string{"*"},
@@ -87,12 +93,12 @@ func (m *ManagementRoute) buildV1RouteGroup(v1Group *echo.Group) {
 
 				return ctx.NoContent(http.StatusCreated)
 			},
-			echo_middleware.JWTWithConfig(echo_middleware.JWTConfig{
+			echojwt.WithConfig(echojwt.Config{
 				Skipper: func(c echo.Context) bool {
 					return c.RealIP() == "::1" || c.RealIP() == "127.0.0.1"
 					// return true
 				},
-				ParseTokenFunc: func(token string, c echo.Context) (interface{}, error) {
+				ParseTokenFunc: func(c echo.Context, token string) (interface{}, error) {
 					valid, claims, err := jwt.Validate(token, func() (*ecdsa.PublicKey, error) { return external.GetPublicKey(m.management.State.GetRuntimePath()) })
 					if err != nil || !valid {
 						return nil, echo.ErrUnauthorized
@@ -142,12 +148,12 @@ func (m *ManagementRoute) buildV1RouteGroup(v1Group *echo.Group) {
 					Message: common_err.GetMsg(common_err.SUCCESS),
 				})
 			},
-			echo_middleware.JWTWithConfig(echo_middleware.JWTConfig{
+			echojwt.WithConfig(echojwt.Config{
 				Skipper: func(c echo.Context) bool {
 					return c.RealIP() == "::1" || c.RealIP() == "127.0.0.1"
 					// return true
 				},
-				ParseTokenFunc: func(token string, c echo.Context) (interface{}, error) {
+				ParseTokenFunc: func(c echo.Context, token string) (interface{}, error) {
 					valid, claims, err := jwt.Validate(token, func() (*ecdsa.PublicKey, error) { return external.GetPublicKey(m.management.State.GetRuntimePath()) })
 					if err != nil || !valid {
 						return nil, echo.ErrUnauthorized
