@@ -20,7 +20,7 @@ v0.4.18, based on upstream tag `v0.4.9-alpha4` (reports version 0.4.8 upstream; 
 ## Configuration and use (unchanged from upstream)
 
 On start the gateway looks for `gateway.ini` in this order: `./gateway.ini`, `./conf/gateway.ini`, `$HOME/.casaos/gateway.ini`,
-`/etc/casaos/gateway.ini`. See [gateway.ini.sample](build/etc/casaos/gateway.ini.sample) for the defaults.
+`/etc/casaos/gateway.ini`. See [gateway.ini.sample](build/sysroot/etc/casaos/gateway.ini.sample) for the defaults.
 
 Once running, the gateway and management addresses are in files under `RuntimePath`:
 
