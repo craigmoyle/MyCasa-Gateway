@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds linux-amd64-casaos-gateway-<version>.tar.gz with the same layout as the upstream release asset
-# (upstream: goreleaser, .goreleaser.yaml). amd64 only; the binary is not UPX-packed.
+# (upstream: goreleaser). amd64 only; the binary is not UPX-packed.
 #
 # Local, reproducible build:
 #   docker run --rm --platform linux/amd64 -e GOTOOLCHAIN=go1.26.12 -e GOFLAGS=-buildvcs=false \
