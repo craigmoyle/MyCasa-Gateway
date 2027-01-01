@@ -8,7 +8,7 @@ The gateway is a dynamic HTTP API gateway. Other CasaOS services register route 
 
 ## Version
 
-v0.4.18, based on upstream tag `v0.4.9-alpha4` (reports version 0.4.8 upstream; this build reports 0.4.18). Release: [v0.4.18](https://github.com/craigmoyle/MyCasa-Gateway/releases/tag/v0.4.18); asset `linux-amd64-casaos-gateway-v0.4.18.tar.gz` (with a `.sha256` file next to it).
+v0.4.19, based on upstream tag `v0.4.9-alpha4` (reports version 0.4.8 upstream; this build reports 0.4.19). Release: [v0.4.19](https://github.com/craigmoyle/MyCasa-Gateway/releases/tag/v0.4.19); asset `linux-amd64-casaos-gateway-v0.4.19.tar.gz` (with a `.sha256` file next to it).
 
 ## What MyCasa changed
 
