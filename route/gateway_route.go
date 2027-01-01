@@ -1,6 +1,7 @@
 package route
 
 import (
+	"net"
 	"net/http"
 	"strings"
 
@@ -19,48 +20,39 @@ func NewGatewayRoute(management *service.Management) *GatewayRoute {
 	}
 }
 
-// the function is to ensure the request source IP is correct.
+// rewriteRequestSourceIP makes sure the services behind the gateway see who is really calling. They skip the token
+// check for loopback, and an address they cannot parse makes them use their direct peer, which is the gateway's own
+// loopback. So every address passed on must parse, and X-Forwarded-For is only believed from a proxy on this box.
+// The reverse proxy appends RemoteAddr after this returns.
 func rewriteRequestSourceIP(r *http.Request) {
-	// we may receive two kinds of requests. a request from reverse proxy. a request from client.
-
-	// in reverse proxy, X-Forwarded-For will like
-	// `X-Forwarded-For:[192.168.6.102]`(normal)
-	// `X-Forwarded-For:[::1, 192.168.6.102]`(hacked) Note: the ::1 is inject by attacker.
-	// `X-Forwarded-For:[::1]`(normal or hacked) local request. But it from browser have JWT. So we can and need to verify it
-	// `X-Forwarded-For:[::1,::1]`(normal or hacked) attacker can build the request to bypass the verification.
-	// But in the case. the remoteAddress should be the real ip. So we can use remoteAddress to verify it.
-
-	ipList := []string{}
-
-	// when r.Header.Get("X-Forwarded-For") is "". the ipList should be empty.
-	// fix https://github.com/IceWhaleTech/CasaOS/issues/1247
-	if r.Header.Get("X-Forwarded-For") != "" {
-		ipList = strings.Split(r.Header.Get("X-Forwarded-For"), ",")
-	}
-
-	// when r.Header.Get("X-Forwarded-For") is "". to clean the ipList.
-	// fix https://github.com/IceWhaleTech/CasaOS/issues/1247
-	if len(ipList) == 1 && ipList[0] == "" {
-		ipList = []string{}
-	}
+	forwarded := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 
 	r.Header.Del("X-Forwarded-For")
 	r.Header.Del("X-Real-IP")
 
-	// Note: the X-Forwarded-For depend the correct config from reverse proxy.
-	// otherwise the X-Forwarded-For may be empty.
-	remoteIP := r.RemoteAddr[:strings.LastIndex(r.RemoteAddr, ":")]
-	if len(ipList) > 0 && (remoteIP == "127.0.0.1" || remoteIP == "::1") {
-		// to process the request from reverse proxy
-
-		// in reverse proxy, X-Forwarded-For will container multiple IPs.
-		// if the request is from reverse proxy, the r.RemoteAddr will be 127.0.0.1.
-		// So we need get ip from X-Forwarded-For
-		r.Header.Add("X-Forwarded-For", ipList[len(ipList)-1])
+	host, port, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return
 	}
-	// to process the request from client.
-	// the gateway will add the X-Forwarded-For to request header.
-	// So we didn't need to add it.
+	host = withoutZone(host)
+	r.RemoteAddr = net.JoinHostPort(host, port)
+
+	last := strings.TrimSpace(forwarded[len(forwarded)-1])
+	if peer := net.ParseIP(host); last == "" || peer == nil || !peer.IsLoopback() {
+		return
+	}
+
+	// a reverse proxy on this box: pass on the caller it saw
+	if last = withoutZone(last); net.ParseIP(last) == nil {
+		last = "0.0.0.0" // unknown, and in particular not loopback: a token is needed
+	}
+	r.Header.Set("X-Forwarded-For", last)
+}
+
+// withoutZone turns "fe80::1%eth0" into "fe80::1".
+func withoutZone(host string) string {
+	address, _, _ := strings.Cut(host, "%")
+	return address
 }
 
 func (g *GatewayRoute) GetRoute() *http.ServeMux {
