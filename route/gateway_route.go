@@ -58,6 +58,8 @@ func withoutZone(host string) string {
 func (g *GatewayRoute) GetRoute() *http.ServeMux {
 	gatewayMux := http.NewServeMux()
 	gatewayMux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		w = securityHeaderWriter{w}
+
 		if r.URL.Path == "/ping" {
 			w.WriteHeader(http.StatusOK)
 			if _, err := w.Write([]byte("pong from gateway service")); err != nil {

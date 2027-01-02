@@ -100,7 +100,7 @@ func (m *ManagementRoute) buildV1RouteGroup(v1Group *echo.Group) {
 				},
 				ParseTokenFunc: func(c echo.Context, token string) (interface{}, error) {
 					valid, claims, err := jwt.Validate(token, func() (*ecdsa.PublicKey, error) { return external.GetPublicKey(m.management.State.GetRuntimePath()) })
-					if err != nil || !valid {
+					if err != nil || !valid || claims.Issuer != "casaos" { // not a refresh token
 						return nil, echo.ErrUnauthorized
 					}
 					c.Request().Header.Set("user_id", strconv.Itoa(claims.ID))
@@ -155,7 +155,7 @@ func (m *ManagementRoute) buildV1RouteGroup(v1Group *echo.Group) {
 				},
 				ParseTokenFunc: func(c echo.Context, token string) (interface{}, error) {
 					valid, claims, err := jwt.Validate(token, func() (*ecdsa.PublicKey, error) { return external.GetPublicKey(m.management.State.GetRuntimePath()) })
-					if err != nil || !valid {
+					if err != nil || !valid || claims.Issuer != "casaos" { // not a refresh token
 						return nil, echo.ErrUnauthorized
 					}
 					c.Request().Header.Set("user_id", strconv.Itoa(claims.ID))
