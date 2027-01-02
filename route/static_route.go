@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/IceWhaleTech/CasaOS-Gateway/service"
@@ -18,6 +20,29 @@ type StaticRoute struct {
 }
 
 var startTime = time.Now()
+
+// The UI build puts an 8 hex digit content hash in the names of its assets (MyCasa-UI/vite.config.js).
+var hashedAsset = regexp.MustCompile(`\.[0-9a-f]{8}\.[a-z0-9]+$`)
+
+// cacheControl lets the browser keep hashed assets for good, and makes it fetch the pages naming them every time.
+func cacheControl(next echo.HandlerFunc) echo.HandlerFunc {
+	return func(c echo.Context) error {
+		path := c.Request().URL.Path
+		switch {
+		case strings.HasSuffix(path, "/") || strings.HasSuffix(path, ".html"):
+			c.Response().Header().Set("Cache-Control", "no-cache")
+			// every file reports startTime as its mtime, so revalidating would give 304 even after a UI update
+			c.Request().Header.Del("If-Modified-Since")
+		case hashedAsset.MatchString(path):
+			c.Response().Before(func() {
+				if c.Response().Status < http.StatusBadRequest { // never a 404 from the middle of an update
+					c.Response().Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
+			})
+		}
+		return next(c)
+	}
+}
 
 func NewStaticRoute(state *service.State) *StaticRoute {
 	return &StaticRoute{
@@ -99,6 +124,7 @@ func (s *StaticRoute) GetRoute() http.Handler {
 	e := echo.New()
 
 	e.Use(echo_middleware.Gzip())
+	e.Use(cacheControl)
 
 	// sovle 304 cache problem by 'If-Modified-Since: Wed, 21 Oct 2015 07:28:00 GMT' from web browser
 	e.StaticFS("/", NewCustomFS(s.state.GetWWWPath()))
